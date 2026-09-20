@@ -11,6 +11,26 @@ Key Features:
 - **Surge indicator:** How a hotspot's coverage compares with earlier windows of the same length.
 - **GitHub Pages hosting:** Built and deployed by the same workflow.
 
+## Apps in this repository
+
+This repository hosts two independent front-ends, both deployed to the same
+GitHub Pages site:
+
+| Path | What it is |
+| --- | --- |
+| `/` | **Geopolitical Risk Dashboard** — Svelte + Vite, fed by the daily Python ETL |
+| `/badminton/` | **羽球骨架追蹤** — browser-only real-time pose / racket / shuttlecock tracking with dual video recording. See [`static/badminton/README.md`](static/badminton/README.md) |
+
+The badminton app is plain ES modules under `static/` (this project's
+`publicDir`), so Vite copies it to the build output verbatim — it shares the
+deploy but has no build-time coupling to the dashboard.
+
+```bash
+npm run dev              # both apps: / and /badminton/
+npm run test:badminton   # tracker regression tests
+npm run badminton:assets # optional: vendor MediaPipe for offline use
+```
+
 ## Local Setup and Running
 
 ### Prerequisites

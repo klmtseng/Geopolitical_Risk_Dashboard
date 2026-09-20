@@ -24,3 +24,7 @@ Thumbs.db
 static/data/
 _state/
 build/
+
+# Badminton app: vendored MediaPipe runtime + models (build artefact, ~25-60 MB)
+# Regenerate with: npm run badminton:assets
+static/badminton/vendor/
