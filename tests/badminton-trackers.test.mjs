@@ -132,6 +132,58 @@ test('ShuttleTracker releases a shuttle that exits the frame', () => {
   assert.equal(t.trail.length, 0);
 });
 
+test('diagnostics distinguish "no candidates" from "candidates but no lock"', () => {
+  // Case 1: nothing moving at all. The fix is a lower threshold, and the
+  // counters have to say so rather than just "no track".
+  const quiet = new ShuttleTracker();
+  for (let i = 0; i < 30; i++) quiet.update(fakeField([]), [], i * DT, AR, 1.5);
+  const q = quiet.diagnostics.summary();
+  assert.equal(q.frames, 30);
+  assert.equal(q.framesWithCandidates, 0);
+  assert.equal(q.confirmations, 0);
+
+  // Case 2: plenty of motion, none of it coherent. Same visible outcome,
+  // completely different cause.
+  const rnd = mulberry32(11);
+  const noisy = new ShuttleTracker();
+  for (let i = 0; i < 30; i++) {
+    const pts = Array.from({ length: 5 }, () => ({ x: rnd(), y: rnd() }));
+    noisy.update(fakeField(pts), [], i * DT, AR, 1.5);
+  }
+  const n = noisy.diagnostics.summary();
+  assert.equal(n.framesWithCandidates, 30);
+  assert.ok(n.candidatesPerFrame > 1, `saw ${n.candidatesPerFrame} candidates per frame`);
+  assert.ok(n.candidateRate > q.candidateRate, 'the two cases are distinguishable');
+});
+
+test('diagnostics record a real flight and why it ended', () => {
+  const t = new ShuttleTracker();
+  let x = 0.2, y = 0.5;
+  let i = 0;
+  for (; i < 22; i++) {                      // a clean flight across the frame
+    x += 0.035; y -= 0.004;
+    t.update(fakeField([{ x, y }]), [], i * DT, AR, 1.5);
+  }
+  for (; i < 40; i++) t.update(fakeField([]), [], i * DT, AR, 1.5);  // gone
+
+  const d = t.diagnostics.summary();
+  assert.equal(d.confirmations, 1, 'one track confirmed');
+  assert.ok(d.trackedFrames >= 15, `tracked ${d.trackedFrames} frames`);
+  assert.ok(d.trackedRate > 0.3 && d.trackedRate <= 1, `lock rate ${d.trackedRate}`);
+  assert.ok(d.longestTrackFrames >= 15, `longest run ${d.longestTrackFrames} frames`);
+  assert.equal(d.deaths.missed + d.deaths.offFrame, 1, 'the track died exactly once');
+});
+
+test('resetAll clears the tally, reset keeps it', () => {
+  const t = new ShuttleTracker();
+  for (let i = 0; i < 10; i++) t.update(fakeField([{ x: 0.3, y: 0.3 }]), [], i * DT, AR, 1.5);
+  assert.equal(t.diagnostics.summary().frames, 10);
+  t.reset();
+  assert.equal(t.diagnostics.summary().frames, 10, 'a track reset is not a counter reset');
+  t.resetAll();
+  assert.equal(t.diagnostics.summary().frames, 0);
+});
+
 test('geometry helpers are aspect-corrected', () => {
   const ar = 16 / 9;
   const d = dir({ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.4 }, ar);
