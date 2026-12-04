@@ -36,13 +36,19 @@ class Leg {
   constructor(kind, stream, mime, bitrate) {
     this.kind = kind;          // 'raw' | 'overlay'
     this.chunks = [];
+    this.bytes = 0;
     this.mime = mime;
     this.stream = stream;
     const opts = {};
     if (mime) opts.mimeType = mime;
     if (bitrate) opts.videoBitsPerSecond = bitrate;
     this.rec = new MediaRecorder(stream, opts);
-    this.rec.ondataavailable = (e) => { if (e.data && e.data.size) this.chunks.push(e.data); };
+    this.rec.ondataavailable = (e) => {
+      if (e.data && e.data.size) {
+        this.chunks.push(e.data);
+        this.bytes += e.data.size;
+      }
+    };
     this.error = null;
     this.rec.onerror = (e) => { this.error = e.error || e; };
   }
@@ -58,6 +64,7 @@ class Leg {
     const type = this.mime || this.chunks[0]?.type || 'video/webm';
     const blob = new Blob(this.chunks, { type });
     this.chunks = [];
+    this.bytes = 0;
     return { kind: this.kind, blob, mime: type, bytes: blob.size, error: this.error };
   }
 }
@@ -109,6 +116,25 @@ export class DualRecorder {
   }
 
   get elapsedMs() { return this.active ? performance.now() - this.startedAt : 0; }
+
+  /**
+   * Bytes buffered so far, across both legs.
+   *
+   * MediaRecorder hands chunks to the page and the page must hold them until
+   * the recording stops — there is no streaming-to-disk option. At 8 Mbps on
+   * two legs that is roughly 2 MB per second of footage, so a long practice
+   * session will exhaust a phone's memory and the tab dies taking the whole
+   * recording with it. The UI needs this number to warn before that happens.
+   */
+  get bufferedBytes() {
+    return this.legs.reduce((n, l) => n + l.bytes, 0);
+  }
+
+  /** Any leg that failed mid-recording, so the UI can say so rather than
+   *  silently producing one file where the user asked for two. */
+  get failures() {
+    return this.legs.filter((l) => l.error).map((l) => ({ kind: l.kind, error: l.error }));
+  }
 
   async stop() {
     if (!this.active) return [];
