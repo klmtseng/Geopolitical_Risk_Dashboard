@@ -1,0 +1,66 @@
+name: CI and Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tracker and analysis tests
+        run: npm test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # Torch is deliberately absent: the four tests that need it skip, and
+      # CI does not spend ten minutes installing CUDA wheels to check that a
+      # heatmap is centred. Full coverage runs in Colab or locally.
+      - name: Install Python test dependencies
+        run: pip install pytest numpy
+      - name: TrackNet tests
+        run: python -m pytest -q
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Publish only what the browser needs. The training code, notebook and
+      # tests stay in the repository but out of the served site.
+      - name: Assemble site
+        run: |
+          mkdir -p site/js
+          cp index.html styles.css site/
+          cp js/*.js site/js/
+          ls -R site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+      - uses: actions/deploy-pages@v4
+        id: deployment

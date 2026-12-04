@@ -1,0 +1,22 @@
+# Node
+node_modules/
+
+# MediaPipe runtime + models, fetched on demand (~25-60 MB build artefact).
+# Regenerate with: npm run assets
+vendor/
+
+# Python
+__pycache__/
+*.pyc
+
+# TrackNet training artefacts
+runs/
+data/
+*.onnx
+*.pt
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
