@@ -208,3 +208,6 @@ button.primary:active, button.ghost:active { transform: scale(.97); }
   .stage-controls { bottom: 22px; }
   .meter { font-size: 12px; }
 }
+
+.rec-badge.warn { border-color: #fbbf24; }
+.rec-badge.warn .dot { background: #fbbf24; }

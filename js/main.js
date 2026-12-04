@@ -20,6 +20,10 @@ const $ = (id) => document.getElementById(id);
 // ~15 minutes at 30 fps; beyond this the JSON buffer starts costing real memory.
 const JSON_FRAME_CAP = 27000;
 
+// Recordings are buffered entirely in memory until they are stopped, so warn
+// well before a phone would run out and lose the lot.
+const MEM_WARN_BYTES = 450 * 1024 * 1024;
+
 const el = {
   view: $('view'),
   source: $('source'),
@@ -60,7 +64,8 @@ const settings = Settings.load();
 
 const state = {
   mode: null,              // 'camera' | 'screen' | 'file'
-  detachEnded: null,       // unsubscribes the screen-share 'ended' listener
+  detachEnded: null,       // unsubscribes the source's 'ended' listener
+  fileUrl: null,           // object URL of a loaded video file, revoked on teardown
   stream: null,
   engine: null,
   engineVariant: null,
@@ -187,6 +192,7 @@ async function startCamera() {
     await el.source.play();
     await waitForVideo(el.source);
     state.mode = 'camera';
+    state.detachEnded = onStreamEnded(state.stream, () => handleSourceEnded('相機連線中斷'));
     onSourceReady();
   } catch (err) {
     console.error(err);
@@ -211,10 +217,7 @@ async function startScreen() {
     await waitForVideo(el.source);
     state.mode = 'screen';
     // Chrome's own "Stop sharing" bar ends the track behind our back.
-    state.detachEnded = onStreamEnded(state.stream, () => {
-      toast('螢幕擷取已結束。');
-      showSourcePicker();
-    });
+    state.detachEnded = onStreamEnded(state.stream, () => handleSourceEnded('螢幕擷取已結束'));
     onSourceReady();
     toast('螢幕擷取中。想量測球速的話，用「球員身高」校正會比相機模式更不準。', 5200);
   } catch (err) {
@@ -230,7 +233,8 @@ async function startFile(file) {
     showLoading('載入影片…');
     teardownSource();
     el.source.srcObject = null;
-    el.source.src = URL.createObjectURL(file);
+    state.fileUrl = URL.createObjectURL(file);
+    el.source.src = state.fileUrl;
     el.source.muted = false;
     el.source.loop = true;
     await el.source.play().catch(() => {});
@@ -263,6 +267,30 @@ function teardownSource() {
   state.detachEnded = null;
   stopStream(state.stream);
   state.stream = null;
+  if (state.fileUrl) {
+    URL.revokeObjectURL(state.fileUrl);
+    state.fileUrl = null;
+  }
+}
+
+/**
+ * The source went away without us asking: the browser's own "stop sharing"
+ * bar, a camera unplugged, iOS suspending the tab.
+ *
+ * Stopping the recorder FIRST matters. Once the track ends the render loop
+ * stops being called, so the canvas freezes on its last frame while
+ * MediaRecorder happily keeps encoding it — the timer runs on and the clip
+ * fills with a still image. Whatever was captured before the source died is
+ * worth keeping, so this saves it rather than discarding it.
+ */
+async function handleSourceEnded(reason) {
+  if (state.recorder.active) {
+    toast(`${reason}，已自動停止錄影並保留已錄到的內容。`, 5600);
+    await stopRecording();
+  } else {
+    toast(reason);
+  }
+  showSourcePicker();
 }
 
 function showSourcePicker() {
@@ -589,8 +617,15 @@ function startRecording() {
   el.recBadge.classList.remove('hidden');
   el.btnFlip.disabled = true;
   el.btnSource.disabled = true;
+  state.memWarned = false;
   state.recTimer = setInterval(() => {
-    el.recTime.textContent = formatDuration(state.recorder.elapsedMs);
+    const bytes = state.recorder.bufferedBytes;
+    el.recTime.textContent = `${formatDuration(state.recorder.elapsedMs)} · ${formatBytes(bytes)}`;
+    if (!state.memWarned && bytes > MEM_WARN_BYTES) {
+      state.memWarned = true;
+      el.recBadge.classList.add('warn');
+      toast('錄影已佔用約 ' + formatBytes(bytes) + ' 記憶體。手機上建議先停止存檔，再開始下一段。', 7000);
+    }
   }, 250);
 }
 
@@ -598,6 +633,7 @@ async function stopRecording() {
   clearInterval(state.recTimer);
   el.btnRecord.classList.remove('on');
   el.recBadge.classList.add('hidden');
+  el.recBadge.classList.remove('warn');
   el.btnFlip.hidden = state.mode !== 'camera';
   el.btnSource.disabled = false;
   const results = await state.recorder.stop();
@@ -631,6 +667,11 @@ async function stopRecording() {
   }
   state.jsonFrames = null;
 
+  const failures = state.recorder.failures;
+  if (failures.length) {
+    console.error('[recorder]', failures);
+    toast(`有 ${failures.length} 軌錄影中途失敗，其餘已保留。`, 6000);
+  }
   if (!results.length) toast('沒有錄到影片，請確認錄影選項。', 4000);
   else { toast(`已完成 ${results.length} 個檔案，可在設定 → 錄影檔案中下載。`, 4200); openSheet(); }
 }
