@@ -3,6 +3,7 @@
 // mirroring and pixels.
 
 import { LM, SKELETON, JOINTS } from './geometry.js';
+import { heatColor, GRID_W, GRID_H } from './analysis.js';
 
 export class Renderer {
   constructor(canvas) {
@@ -138,6 +139,37 @@ export class Renderer {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Footwork heatmap. Painted at grid resolution into an offscreen buffer and
+   * scaled up with smoothing on, so the ramp reads as a continuous wash rather
+   * than 64x36 hard cells.
+   */
+  drawHeatmap(grid, max) {
+    if (!max) return;
+    if (!this._heatBuf) {
+      this._heatBuf = document.createElement('canvas');
+      this._heatBuf.width = GRID_W;
+      this._heatBuf.height = GRID_H;
+      this._heatCtx = this._heatBuf.getContext('2d');
+      this._heatImg = this._heatCtx.createImageData(GRID_W, GRID_H);
+    }
+    const data = this._heatImg.data;
+    // sqrt compresses the long tail: without it a player who stood still once
+    // washes out every cell they actually moved through.
+    const norm = 1 / Math.sqrt(max);
+    for (let i = 0, j = 0; i < grid.length; i++, j += 4) {
+      const c = heatColor(Math.sqrt(grid[i]) * norm);
+      data[j] = c.r; data[j + 1] = c.g; data[j + 2] = c.b; data[j + 3] = Math.round(c.a * 255);
+    }
+    this._heatCtx.putImageData(this._heatImg, 0, 0);
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this._heatBuf, 0, 0, this.vw, this.vh);
+    ctx.restore();
   }
 
   /* ---------------- racket ---------------- */

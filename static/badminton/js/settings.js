@@ -30,6 +30,10 @@ export const SCHEMA = {
   speed:         { el: 'optSpeed',         kind: 'checked', def: false },
   playerHeight:  { el: 'optHeight',        kind: 'number',  def: 150 },
 
+  analysis:      { el: 'optAnalysis',      kind: 'checked', def: true },
+  heatmap:       { el: 'optHeatmap',       kind: 'checked', def: false },
+  heatWho:       { el: 'optHeatWho',       kind: 'number',  def: 0 },
+
   recRaw:        { el: 'optRecRaw',        kind: 'checked', def: true },
   recOverlay:    { el: 'optRecOverlay',    kind: 'checked', def: true },
   recAudio:      { el: 'optRecAudio',      kind: 'checked', def: true },

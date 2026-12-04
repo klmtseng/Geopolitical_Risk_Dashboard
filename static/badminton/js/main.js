@@ -5,6 +5,7 @@ import { PoseEngine, PersonTracker } from './pose.js';
 import { MotionField } from './motion.js';
 import { ShuttleTracker, estimateKmh } from './shuttle.js';
 import { RacketEstimator } from './racket.js';
+import { MotionAnalyzer } from './analysis.js';
 import { Renderer } from './render.js';
 import { SMOOTH_PRESETS } from './geometry.js';
 import { openCamera, openScreen, onStreamEnded, stopStream, waitForVideo, driveFrames } from './camera.js';
@@ -43,6 +44,10 @@ const el = {
   sheet: $('sheet'),
   toast: $('toast'),
   clipList: $('clipList'),
+  statsPanel: $('statsPanel'),
+  heatWhoField: $('heatWhoField'),
+  optHeatWho: $('optHeatWho'),
+  btnResetStats: $('btnResetStats'),
   meterFps: $('meterFps'),
   meterInfer: $('meterInfer'),
   meterPeople: $('meterPeople'),
@@ -64,6 +69,7 @@ const state = {
   motion: new MotionField(208),
   shuttle: new ShuttleTracker(),
   racket: new RacketEstimator(),
+  analyzer: new MotionAnalyzer(),
   renderer: new Renderer(el.view),
   recorder: new DualRecorder(),
   stopLoop: null,
@@ -77,6 +83,8 @@ const state = {
   clips: [],
   inferSamples: [],
   perfHintShown: false,
+  heatWhoKey: null,
+  statsTimer: null,
 };
 
 /* ------------------------------------------------------------------ *
@@ -273,6 +281,7 @@ function showSourcePicker() {
 function resetAnalysis() {
   state.tracker.reset();
   state.racket.reset();
+  state.analyzer.reset();
   state.shuttle.reset();
   state.bodyTrails.clear();
   state.motion = new MotionField(208);
@@ -343,7 +352,14 @@ function onFrame(nowMs) {
       if (!trail.length && !alive.has(id)) state.bodyTrails.delete(id);
     }
   }
-  state.racket.prune(new Set(people.map((p) => p.id)));
+  const aliveIds = new Set(people.map((p) => p.id));
+  state.racket.prune(aliveIds);
+
+  if (settings.analysis) {
+    const byPerson = new Map(rackets.map(({ person, racket }) => [person.id, racket]));
+    for (const p of people) state.analyzer.update(p, byPerson.get(p.id) ?? null, tSec, ar, dt);
+    state.analyzer.prune(aliveIds, tSec);
+  }
 
   // ---- draw ----------------------------------------------------------
   r.clear(settings.skeletonOnly);
@@ -351,6 +367,10 @@ function onFrame(nowMs) {
   if (!settings.skeletonOnly) r.drawVideo(video);
 
   const unit = Math.max(r.vw, r.vh) / 720;
+  if (settings.analysis && settings.heatmap) {
+    const target = pickHeatTarget(people);
+    if (target) r.drawHeatmap(target.heat, target.heatMax);
+  }
   if (settings.bodyTrail) {
     for (const p of people) {
       const t = state.bodyTrails.get(p.id);
@@ -427,6 +447,18 @@ function maybeSuggestLighterSettings() {
   }
 }
 
+/**
+ * One heatmap at a time. Overlapping washes from several players read as a
+ * single meaningless blur, and the ramp is one hue by design, so it cannot
+ * carry identity as well as magnitude.
+ */
+function pickHeatTarget(people) {
+  const stats = [...state.analyzer.players.values()];
+  if (!stats.length) return null;
+  const wanted = settings.heatWho;
+  return stats.find((s) => s.id === wanted) ?? stats[0];
+}
+
 function buildHud(people, shuttleRes, rackets) {
   const lines = [];
   if (settings.speed && shuttleRes?.active) {
@@ -441,10 +473,92 @@ function buildHud(people, shuttleRes, rackets) {
       lines.push('球速：需拍到全身');
     }
   }
+  if (settings.analysis && settings.heatmap) {
+    const t = pickHeatTarget(people);
+    const who = people.find((p) => p.id === t?.id);
+    if (who) lines.push(`步法熱區：${who.color.name}`);
+  }
   for (const { person, racket } of rackets) {
     lines.push(`${person.color.name}：${racket.side === 'right' ? '右' : '左'}手持拍`);
   }
   return lines;
+}
+
+/* ------------------------------------------------------------------ *
+ * Stats panel
+ * ------------------------------------------------------------------ */
+
+const PLAYER_HUES = ['#4fd1c5', '#f472b6', '#fbbf24', '#818cf8'];
+const fmt = (v, d = 1) => (v == null ? '—' : v.toFixed(d));
+
+function renderStats() {
+  const rows = state.analyzer.summary();
+  syncHeatWho(rows);
+
+  if (!rows.length) {
+    el.statsPanel.innerHTML = '<p class="note">開始追蹤後這裡會顯示數據。</p>';
+    return;
+  }
+
+  el.statsPanel.innerHTML = rows.map((r) => {
+    const hue = PLAYER_HUES[(r.id - 1) % PLAYER_HUES.length];
+    const mmss = `${String(Math.floor(r.seconds / 60)).padStart(2, '0')}:${String(Math.floor(r.seconds % 60)).padStart(2, '0')}`;
+    return `
+      <div class="pcard">
+        <div class="who">
+          <span class="swatch" style="background:${hue}"></span>
+          <span>球員 ${r.id}</span>
+          <span class="dur">${mmss}</span>
+        </div>
+        <div class="tiles">
+          <div class="tile">
+            <div class="v">${r.swings}</div>
+            <div class="k">揮拍次數</div>
+          </div>
+          <div class="tile">
+            <div class="v">${fmt(r.swingsPerMin, 0)}</div>
+            <div class="k">每分鐘揮拍</div>
+          </div>
+          <div class="tile">
+            <div class="v">${fmt(r.avgHeight, 2)}</div>
+            <div class="k">平均擊球高度</div>
+          </div>
+          <div class="tile">
+            <div class="v">${fmt(r.comTravel, 0)}<small>身高</small></div>
+            <div class="k">重心移動</div>
+          </div>
+          <div class="tile">
+            <div class="v">${fmt(r.spreadX, 1)}<small>身高</small></div>
+            <div class="k">左右涵蓋</div>
+          </div>
+          <div class="tile">
+            <div class="v">${fmt(r.spreadY, 1)}<small>身高</small></div>
+            <div class="k">前後涵蓋</div>
+          </div>
+        </div>
+        <div class="breakdown">
+          <span><b>${r.counts.overhead}</b>高手拍</span>
+          <span><b>${r.counts.drive}</b>平抽</span>
+          <span><b>${r.counts.underarm}</b>低手拍</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/** Keep the heatmap target picker in step with who is actually on court. */
+function syncHeatWho(rows) {
+  const ids = rows.map((r) => r.id);
+  const key = ids.join(',');
+  if (key !== state.heatWhoKey) {
+    state.heatWhoKey = key;
+    el.optHeatWho.innerHTML = ids.map((id) => `<option value="${id}">球員 ${id}</option>`).join('');
+    if (!ids.includes(settings.heatWho) && ids.length) {
+      settings.heatWho = ids[0];
+      Settings.save(settings);
+    }
+    el.optHeatWho.value = String(settings.heatWho);
+  }
+  el.heatWhoField.hidden = !(settings.heatmap && ids.length > 1);
 }
 
 /* ------------------------------------------------------------------ *
@@ -504,6 +618,7 @@ async function stopRecording() {
       frame: { width: state.renderer.vw, height: state.renderer.vh },
       model: state.engine?.meta ?? null,
       note: 'landmarks are normalised to the unrotated video frame; MediaPipe Pose 33-point topology',
+      analysis: state.analyzer.summary(),
       frames: state.jsonFrames.filter(Boolean),
     })], { type: 'application/json' });
     addClip({
@@ -572,11 +687,16 @@ function snapshot() {
  * Settings sheet
  * ------------------------------------------------------------------ */
 
-function openSheet() { el.sheet.classList.add('open'); el.sheet.setAttribute('aria-hidden', 'false'); }
+function openSheet() {
+  el.sheet.classList.add('open');
+  el.sheet.setAttribute('aria-hidden', 'false');
+  if (settings.analysis) renderStats();
+}
 function closeSheet() { el.sheet.classList.remove('open'); el.sheet.setAttribute('aria-hidden', 'true'); }
 
 async function onSettingChange(key) {
   syncLabels();
+  if (key === 'heatmap' || key === 'analysis') { state.heatWhoKey = null; renderStats(); }
   if (key === 'smooth') state.tracker.setSmoothing(settings.smooth);
   if (key === 'model' || key === 'people') await ensureEngine();
   if ((key === 'facing' || key === 'resolution' || key === 'fps' || key === 'recAudio') && state.mode === 'camera') {
@@ -612,6 +732,18 @@ function boot() {
   el.btnSettings.onclick = openSheet;
   el.btnCloseSheet.onclick = closeSheet;
   el.btnReset.onclick = () => { Settings.reset(); location.reload(); };
+  el.btnResetStats.onclick = () => {
+    state.analyzer.reset();
+    state.heatWhoKey = null;
+    renderStats();
+    toast('統計已歸零。');
+  };
+
+  // The panel is only readable when the sheet is open, so do not pay for it
+  // on every frame — four refreshes a second is plenty for numbers people read.
+  state.statsTimer = setInterval(() => {
+    if (el.sheet.classList.contains('open') && settings.analysis) renderStats();
+  }, 250);
 
   if (!recSupported()) {
     el.codecNote.textContent = '⚠️ 此瀏覽器不支援 MediaRecorder，無法錄影（其他功能可正常使用）。';

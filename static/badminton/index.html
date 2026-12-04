@@ -181,6 +181,19 @@
       </section>
 
       <section>
+        <h3>動作分析</h3>
+        <label class="check"><input type="checkbox" id="optAnalysis" checked /><span>統計揮拍與步法</span></label>
+        <label class="check"><input type="checkbox" id="optHeatmap" /><span>顯示步法熱區圖</span></label>
+        <label class="field" id="heatWhoField" hidden><span>熱區對象</span>
+          <select id="optHeatWho"></select>
+        </label>
+        <div id="statsPanel" class="stats"><p class="note">開始追蹤後這裡會顯示數據。</p></div>
+        <button class="ghost" id="btnResetStats">歸零重新統計</button>
+        <p class="note">所有數值都以該球員自己的身高為單位換算，所以站得近、站得遠都是同一把尺。
+          「擊球點高度」1.0 代表頭頂，0.5 約在腰部。</p>
+      </section>
+
+      <section>
         <h3>錄影檔案</h3>
         <div id="clipList" class="clips"><p class="note">尚未有錄影。</p></div>
       </section>

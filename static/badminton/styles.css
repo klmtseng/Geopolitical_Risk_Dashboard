@@ -162,6 +162,26 @@ button.primary:active, button.ghost:active { transform: scale(.97); }
 
 .note { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
 
+.stats { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.pcard {
+  background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 11px 12px;
+}
+.pcard .who { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 650; margin-bottom: 9px; }
+.pcard .swatch { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
+.pcard .who .dur { margin-left: auto; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { background: var(--panel); border-radius: 9px; padding: 8px 9px; }
+.tile .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .v small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.tile .k { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.breakdown { display: flex; gap: 6px; margin-top: 9px; }
+.breakdown span {
+  flex: 1 1 0; text-align: center; font-size: 11px; color: var(--muted);
+  background: var(--panel); border-radius: 7px; padding: 5px 2px;
+}
+.breakdown b { display: block; color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
+
 .clips { display: flex; flex-direction: column; gap: 12px; }
 .clip {
   background: var(--panel-2); border: 1px solid var(--line);
