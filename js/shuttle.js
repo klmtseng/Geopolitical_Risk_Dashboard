@@ -101,6 +101,70 @@ class Hypothesis {
   speed(ar) { return Math.hypot(this.vel.x * ar, this.vel.y); }
 }
 
+/**
+ * Running tally of why the tracker behaved as it did.
+ *
+ * Tuning this on somebody else's footage is otherwise guesswork: "it didn't
+ * track the shuttle" has at least four distinct causes with opposite fixes,
+ * and they are indistinguishable from the overlay alone.
+ *
+ *   no candidates at all        -> the threshold is too high, or the shuttle
+ *                                  is smaller than the blob filter allows
+ *   many candidates, no confirm -> the motion is there but inconsistent;
+ *                                  usually camera shake or lighting flicker
+ *   confirms then dies quickly  -> gating too tight for the speed on show
+ *   dies off-frame constantly   -> locking onto something leaving the shot
+ */
+class Diagnostics {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.frames = 0;
+    this.framesWithCandidates = 0;
+    this.candidateTotal = 0;
+    this.candidateMax = 0;
+    this.confirmations = 0;
+    this.trackedFrames = 0;
+    this.trackLengths = [];       // frames each confirmed track survived
+    this.deaths = { missed: 0, offFrame: 0 };
+    this.liveLength = 0;
+  }
+
+  frame(candidateCount, tracking) {
+    this.frames++;
+    if (candidateCount > 0) this.framesWithCandidates++;
+    this.candidateTotal += candidateCount;
+    if (candidateCount > this.candidateMax) this.candidateMax = candidateCount;
+    if (tracking) { this.trackedFrames++; this.liveLength++; }
+  }
+
+  confirm() { this.confirmations++; this.liveLength = 0; }
+
+  die(reason) {
+    if (this.liveLength > 0) this.trackLengths.push(this.liveLength);
+    this.liveLength = 0;
+    if (reason in this.deaths) this.deaths[reason]++;
+  }
+
+  summary() {
+    const lengths = [...this.trackLengths].sort((a, b) => a - b);
+    const median = lengths.length ? lengths[lengths.length >> 1] : 0;
+    return {
+      frames: this.frames,
+      framesWithCandidates: this.framesWithCandidates,
+      candidateRate: this.frames ? +(this.framesWithCandidates / this.frames).toFixed(3) : 0,
+      candidatesPerFrame: this.frames ? +(this.candidateTotal / this.frames).toFixed(2) : 0,
+      candidateMax: this.candidateMax,
+      confirmations: this.confirmations,
+      trackedFrames: this.trackedFrames,
+      trackedRate: this.frames ? +(this.trackedFrames / this.frames).toFixed(3) : 0,
+      medianTrackFrames: median,
+      longestTrackFrames: lengths.length ? lengths[lengths.length - 1] : 0,
+      deaths: { ...this.deaths },
+    };
+  }
+}
+
 export class ShuttleTracker {
   constructor() {
     this.hypos = [];
@@ -108,12 +172,19 @@ export class ShuttleTracker {
     this.candidates = [];
     this.lastT = null;
     this.ar = 1;
+    this.diagnostics = new Diagnostics();
   }
 
   reset() {
     this.hypos = [];
     this.confirmed = null;
     this.candidates = [];
+  }
+
+  /** Clears the running tally as well as the tracker state. */
+  resetAll() {
+    this.reset();
+    this.diagnostics.reset();
   }
 
   /** Exposed for tests and the debug overlay. */
@@ -167,6 +238,7 @@ export class ShuttleTracker {
       } else if (h.confirmed) {
         h.coast(dt, tSec);
         if (h.miss <= MAX_MISS && !h.offFrame) survivors.push(h);
+        else this.diagnostics.die(h.offFrame ? 'offFrame' : 'missed');
       }
       // An unconfirmed hypothesis that missed a frame is simply dropped.
     }
@@ -178,6 +250,7 @@ export class ShuttleTracker {
       if (ready) {
         ready.confirmed = true;
         ready.trail = [{ ...ready.pos, t: tSec, measured: true }];
+        this.diagnostics.confirm();
       }
     }
 
@@ -190,6 +263,7 @@ export class ShuttleTracker {
 
     this.hypos = survivors;
     this.confirmed = survivors.find((h) => h.confirmed) ?? null;
+    this.diagnostics.frame(this.candidates.length, !!this.confirmed);
 
     if (this.confirmed) {
       const cutoff = tSec - trailSeconds;
@@ -242,6 +316,7 @@ export class ShuttleTracker {
       confidence: c ? clamp(1 - c.miss / MAX_MISS, 0, 1) : 0,
       candidates: this.candidates,
       hypotheses: this.hypos.length,
+      diagnostics: this.diagnostics,
     };
   }
 }

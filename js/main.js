@@ -310,7 +310,7 @@ function resetAnalysis() {
   state.tracker.reset();
   state.racket.reset();
   state.analyzer.reset();
-  state.shuttle.reset();
+  state.shuttle.resetAll();
   state.bodyTrails.clear();
   state.motion = new MotionField(208);
   state.frameNo = 0;
@@ -509,6 +509,12 @@ function buildHud(people, shuttleRes, rackets) {
   for (const { person, racket } of rackets) {
     lines.push(`${person.color.name}：${racket.side === 'right' ? '右' : '左'}手持拍`);
   }
+  if (settings.shuttle && settings.shuttleDebug && shuttleRes) {
+    const d = shuttleRes.diagnostics.summary();
+    lines.push(`候選 ${shuttleRes.candidates.length}（平均 ${d.candidatesPerFrame}）`);
+    lines.push(`假設 ${shuttleRes.hypotheses}・鎖定率 ${(d.trackedRate * 100).toFixed(0)}%`);
+    lines.push(`確認 ${d.confirmations}・中位長度 ${d.medianTrackFrames} 幀`);
+  }
   return lines;
 }
 
@@ -655,6 +661,8 @@ async function stopRecording() {
       model: state.engine?.meta ?? null,
       note: 'landmarks are normalised to the unrotated video frame; MediaPipe Pose 33-point topology',
       analysis: state.analyzer.summary(),
+      shuttleDiagnostics: state.shuttle.diagnostics.summary(),
+      settings: { ...settings },
       frames: state.jsonFrames.filter(Boolean),
     })], { type: 'application/json' });
     addClip({
@@ -744,7 +752,7 @@ async function onSettingChange(key) {
     if (state.recorder.active) { toast('錄影中無法更換相機設定。'); return; }
     await startCamera();
   }
-  if (key === 'sensitivity') state.shuttle.reset();
+  if (key === 'sensitivity') state.shuttle.resetAll();
 }
 
 /* ------------------------------------------------------------------ *

@@ -55,8 +55,8 @@ iOS Safari 目前沒有 `getDisplayMedia`，這個按鈕在 iPhone 上會自動�
 若球館網路會擋 CDN，先把資源抓到本機：
 
 ```bash
-npm run assets                              # lite + full 模型，約 40 MB
-node scripts/fetch-assets.mjs --all         # 含 heavy 模型
+npm run assets            # lite + full 模型，約 40 MB
+node scripts/fetch-assets.mjs --all      # 含 heavy 模型
 node scripts/fetch-assets.mjs --models lite
 ```
 
@@ -76,19 +76,10 @@ App 啟動時會自動偵測 `vendor/`，有就優先用本機檔案，沒有才
 | 方向 | 直向／橫向自動判斷，另有手動旋轉 0/90/180/270° 與水平鏡像 |
 | 螢幕擷取 | 直接分析螢幕上播放的任何影片（YouTube、串流、本機播放器），不需下載 |
 | 動作分析 | 揮拍次數／頻率、擊球點高度與球路分類、重心移動、步法熱區圖 |
-| 資料 | 可選擇同時輸出每一幀的關節點 JSON 與統計摘要，供後續分析 |
+| 資料 | 可選擇同時輸出每一幀的關節點 JSON、統計摘要與追蹤診斷，供後續分析 |
 | 球速 | 以球員身高校正像素比例後概估，僅供參考 |
 
 ---
-
-## 進階：訓練自己的羽球偵測模型
-
-[`training/`](training/README.md) 有一套完整的 TrackNetV2 PyTorch 實作，
-搭配 [Colab notebook](notebooks/tracknet_badminton.ipynb)。
-
-**App 完全不需要它。** 內建的影格差分追蹤不用訓練，在背景乾淨、球速中等的
-影片上已經可用。訓練流程是為了追求更高的準度上限，但請先讀那份 README 的
-第一段——它講的 domain shift 問題是這類專案最常見的翻車點。
 
 ## 技術選型
 
@@ -170,6 +161,28 @@ UI 上的**拍長係數**滑桿就是給你依實際拍長微調用的（預設 
 
 ---
 
+## 追不到球的時候，怎麼知道是哪裡出問題
+
+「羽球追不到」至少有四種原因，修法完全相反，而且光看畫面分不出來。
+打開設定裡的 **「顯示候選點（除錯用）」**，右上角會多出三行數字：
+
+```
+候選 3（平均 1.8）
+假設 4・鎖定率 62%
+確認 7・中位長度 14 幀
+```
+
+| 看到什麼 | 代表什麼 | 怎麼修 |
+| --- | --- | --- |
+| 平均候選接近 0 | 根本沒偵測到移動的小物體 | **調低**靈敏度數值（門檻降低） |
+| 候選很多但鎖定率低 | 有運動但不連貫，通常是手持晃動或燈光頻閃 | 固定機位；或**調高**靈敏度濾掉雜訊 |
+| 鎖定率不低但中位長度很短 | 追到了但一直斷 | 提高錄影更新率到 60 fps |
+| `deaths.offFrame` 偏高 | 一直鎖到正在離開畫面的東西 | 重新取景，讓球場完整入鏡 |
+
+勾選「同時輸出動作資料 (JSON)」時，這些計數器會跟著存進檔案
+（`shuttleDiagnostics` 欄位），連同當時的完整設定值。
+把那個 JSON 給我，我就能直接對你的球館環境調參數，不用猜。
+
 ## 已知限制
 
 - **球速是概估**：用球員身高換算像素比例，人一往前往後移動就會偏。不要拿來跟測速槍比。
@@ -193,18 +206,18 @@ index.html                 UI 骨架
 styles.css
 js/
 ├── main.js                流程串接：來源 → 姿態 → 運動 → 羽球/球拍 → 分析 → 繪製 → 錄影
-├── settings.js            設定值 ↔ localStorage ↔ DOM 綁定
+├── settings.js            設定值 ↔ localStorage ↔ DOM 綁定（含讀回時的驗證）
 ├── camera.js              getUserMedia、螢幕擷取、影片檔、逐幀驅動
 ├── pose.js                MediaPipe 封裝 + 跨幀人物 ID + 平滑
 ├── motion.js              影格差分運動場、連通區域
-├── shuttle.js             羽球多假設追蹤
+├── shuttle.js             羽球多假設追蹤 + 診斷計數器
 ├── racket.js              球拍位置估算
 ├── analysis.js            揮拍／擊球高度／重心／步法熱區統計
 ├── render.js              Canvas 繪製（唯一處理旋轉、鏡像與像素的地方）
 └── geometry.js            向量、One Euro 濾波、骨架拓樸
 
 scripts/fetch-assets.mjs   把 MediaPipe 執行環境與模型抓到本機（可選）
-tests/                     19 項前端迴歸測試
+tests/                     31 項前端迴歸測試
 training/                  TrackNetV2 訓練流程（可選，App 不需要）
 notebooks/                 Colab notebook
 test_tracknet.py           22 項 TrackNet 測試
@@ -217,7 +230,7 @@ test_tracknet.py           22 項 TrackNet 測試
 ## 測試
 
 ```bash
-npm test                 # 19 項前端測試
+npm test                 # 31 項前端測試
 python -m pytest -q      # 22 項 TrackNet 測試（沒裝 torch 的 4 項自動跳過）
 ```
 
