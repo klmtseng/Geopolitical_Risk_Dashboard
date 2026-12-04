@@ -28,3 +28,10 @@ build/
 # Badminton app: vendored MediaPipe runtime + models (build artefact, ~25-60 MB)
 # Regenerate with: npm run badminton:assets
 static/badminton/vendor/
+
+# TrackNet training artefacts (checkpoints, extracted frames, exported models)
+training/**/runs/
+runs/
+data/raw/
+*.onnx
+*.pt

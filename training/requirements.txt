@@ -1,0 +1,18 @@
+# Training dependencies. Deliberately NOT in the repo root requirements.txt:
+# the daily ETL workflow would otherwise install two gigabytes of CUDA wheels
+# to publish a dashboard.
+#
+#   pip install -r training/requirements.txt
+#
+# Colab already has torch, numpy, pillow and opencv; there you only need the
+# two export packages.
+
+torch>=2.1
+numpy>=1.24
+pillow>=10.0
+opencv-python>=4.8        # video decode in prepare.py / infer.py
+
+# ONNX export. torch.onnx's current exporter delegates to onnxscript, so it is
+# required even though nothing imports it directly.
+onnxscript>=0.1
+onnxruntime>=1.17         # used to verify the export matches PyTorch

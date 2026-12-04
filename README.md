@@ -27,9 +27,19 @@ deploy but has no build-time coupling to the dashboard.
 
 ```bash
 npm run dev              # both apps: / and /badminton/
-npm run test:badminton   # tracker regression tests
+npm run test:badminton   # tracker + analysis regression tests (19)
 npm run badminton:assets # optional: vendor MediaPipe for offline use
+python -m pytest -q      # ETL + TrackNet tests
 ```
+
+## Optional: TrackNetV2 training
+
+[`training/`](training/README.md) holds a PyTorch implementation of TrackNetV2
+for shuttlecock detection, with a Colab notebook in
+[`notebooks/`](notebooks/tracknet_badminton.ipynb). It is entirely optional —
+the deployed app needs none of it — and its dependencies are deliberately kept
+out of the root `requirements.txt` so the daily workflow does not install CUDA
+wheels to publish a dashboard.
 
 ## Local Setup and Running
 
