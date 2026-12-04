@@ -1,0 +1,26 @@
+# Netlify deployment. Connect this repository in the Netlify UI and it needs
+# no further configuration.
+
+[build]
+  command = "bash scripts/build-site.sh"
+  publish = "site"
+
+# No bundler, no framework: the app is plain ES modules. Skipping dependency
+# installation keeps deploys to a couple of seconds.
+  ignore = "false"
+
+[build.environment]
+  NETLIFY_USE_YARN = "false"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    # getUserMedia and getDisplayMedia are refused without these
+    Permissions-Policy = "camera=(self), microphone=(self), display-capture=(self)"
+
+[[headers]]
+  for = "/js/*.js"
+  [headers.values]
+    Content-Type = "text/javascript; charset=utf-8"

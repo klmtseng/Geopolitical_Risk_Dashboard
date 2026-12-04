@@ -51,13 +51,10 @@ jobs:
       - uses: actions/checkout@v4
 
       # Publish only what the browser needs. The training code, notebook and
-      # tests stay in the repository but out of the served site.
+      # tests stay in the repository but out of the served site. The same
+      # script runs on Netlify, so the two hosts cannot drift apart.
       - name: Assemble site
-        run: |
-          mkdir -p site/js
-          cp index.html styles.css site/
-          cp js/*.js site/js/
-          ls -R site
+        run: bash scripts/build-site.sh
 
       - uses: actions/upload-pages-artifact@v3
         with:

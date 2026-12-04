@@ -22,6 +22,20 @@
 第一次開啟會下載約 10–30 MB 的模型與執行環境，建議先在 Wi-Fi 環境開一次
 讓瀏覽器快取，再帶去球館。
 
+### 部署
+
+兩條路都已經設定好，選一條即可，不需要再調任何東西：
+
+| | 怎麼做 | 網址 |
+| --- | --- | --- |
+| **GitHub Pages** | repo Settings → Pages → Source 選 `GitHub Actions` | `https://<user>.github.io/badminton-pose-tracker/` |
+| **Netlify** | 在 Netlify 連結這個 repo，其他留空 | `https://<project>.netlify.app` |
+
+兩者都用同一支 `scripts/build-site.sh` 組出 `site/`，只放瀏覽器需要的檔案——
+訓練程式、notebook 和測試留在 repo 裡但不會被發佈。
+如果 build 當下 `vendor/` 存在（跑過 `npm run assets`），它也會一併發佈，
+這樣就算使用者的網路擋 CDN 也能運作。
+
 ### 本機開發
 
 沒有建置步驟——它就是一堆原生 ES modules。
