@@ -14,6 +14,11 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+/* A class that sets `display` outranks the UA stylesheet's [hidden] rule, so
+ * `el.foo.hidden = true` silently does nothing on .stage-controls and .field.
+ * State this once rather than remembering it at every call site. */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0; padding: 0; height: 100%;
   background: var(--bg); color: var(--text);

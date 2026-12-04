@@ -33,9 +33,12 @@
         <div class="row">
           <button class="primary" id="btnStartCam">📷 開啟相機</button>
           <button class="ghost" id="btnPickFile">🎞️ 載入影片檔</button>
+          <button class="ghost" id="btnStartScreen">🖥️ 擷取螢幕</button>
         </div>
         <input type="file" id="fileInput" accept="video/*" hidden />
         <p class="hint" id="startHint">相機需要 HTTPS 或 localhost 才能啟用。</p>
+        <p class="hint">「擷取螢幕」可以直接分析線上影片：在另一個分頁播放比賽影片，
+          回到這裡選擇那個分頁即可。影片不會被下載，只有畫面進入分析。</p>
       </div>
     </div>
 
@@ -49,6 +52,7 @@
     <div class="rec-badge hidden" id="recBadge"><span class="dot"></span><span id="recTime">00:00</span></div>
 
     <div class="stage-controls" id="stageControls" hidden>
+      <button class="round" id="btnSource" title="更換影像來源">⏏</button>
       <button class="round" id="btnFlip" title="切換前後鏡頭">🔄</button>
       <button class="round record" id="btnRecord" title="開始／停止錄影"><span class="rec-inner"></span></button>
       <button class="round" id="btnSnap" title="擷取目前畫面">📸</button>

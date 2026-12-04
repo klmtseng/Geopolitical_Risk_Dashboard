@@ -7,7 +7,7 @@ import { ShuttleTracker, estimateKmh } from './shuttle.js';
 import { RacketEstimator } from './racket.js';
 import { Renderer } from './render.js';
 import { SMOOTH_PRESETS } from './geometry.js';
-import { openCamera, stopStream, waitForVideo, driveFrames } from './camera.js';
+import { openCamera, openScreen, onStreamEnded, stopStream, waitForVideo, driveFrames } from './camera.js';
 import {
   DualRecorder, isSupported as recSupported, pickMime, extFor,
   timestampName, formatDuration, formatBytes,
@@ -30,6 +30,8 @@ const el = {
   stageControls: $('stageControls'),
   btnStartCam: $('btnStartCam'),
   btnPickFile: $('btnPickFile'),
+  btnStartScreen: $('btnStartScreen'),
+  btnSource: $('btnSource'),
   fileInput: $('fileInput'),
   btnRecord: $('btnRecord'),
   btnFlip: $('btnFlip'),
@@ -52,7 +54,8 @@ const el = {
 const settings = Settings.load();
 
 const state = {
-  mode: null,              // 'camera' | 'file'
+  mode: null,              // 'camera' | 'screen' | 'file'
+  detachEnded: null,       // unsubscribes the screen-share 'ended' listener
   stream: null,
   engine: null,
   engineVariant: null,
@@ -131,7 +134,9 @@ async function ensureEngine() {
     state.engine = await PoseEngine.create({
       variant: settings.model,
       numPoses: settings.people,
-      onProgress: showLoading,
+      // Progress goes to the top bar, NOT the full-screen panel: the camera
+      // preview is already live by this point and must stay visible.
+      onProgress: setStatus,
     });
     state.engineVariant = settings.model;
     state.tracker.reset();
@@ -151,6 +156,7 @@ async function ensureEngine() {
   } finally {
     state.engineLoading = false;
     setStatus(null);
+    hideLoading();   // nothing below should ever leave the overlay up
   }
   return state.engine;
 }
@@ -158,7 +164,7 @@ async function ensureEngine() {
 async function startCamera() {
   try {
     showLoading('開啟相機…');
-    stopStream(state.stream);
+    teardownSource();
     state.stream = await openCamera({
       facing: settings.facing,
       height: settings.resolution,
@@ -182,11 +188,39 @@ async function startCamera() {
   }
 }
 
+async function startScreen() {
+  try {
+    showLoading('等待你選擇要擷取的視窗…');
+    teardownSource();
+    state.stream = await openScreen({ fps: settings.fps });
+    el.source.srcObject = state.stream;
+    el.source.removeAttribute('src');
+    // The captured tab may carry its own audio; muting the preview avoids the
+    // feedback loop of hearing it twice while still recording the track.
+    el.source.muted = true;
+    el.source.loop = false;
+    await el.source.play();
+    await waitForVideo(el.source);
+    state.mode = 'screen';
+    // Chrome's own "Stop sharing" bar ends the track behind our back.
+    state.detachEnded = onStreamEnded(state.stream, () => {
+      toast('螢幕擷取已結束。');
+      showSourcePicker();
+    });
+    onSourceReady();
+    toast('螢幕擷取中。想量測球速的話，用「球員身高」校正會比相機模式更不準。', 5200);
+  } catch (err) {
+    hideLoading();
+    if (err.name === 'NotAllowedError') return;   // user simply cancelled
+    console.error(err);
+    toast(`無法擷取螢幕：${err.message}`, 5000);
+  }
+}
+
 async function startFile(file) {
   try {
     showLoading('載入影片…');
-    stopStream(state.stream);
-    state.stream = null;
+    teardownSource();
     el.source.srcObject = null;
     el.source.src = URL.createObjectURL(file);
     el.source.muted = false;
@@ -206,7 +240,7 @@ async function startFile(file) {
 async function onSourceReady() {
   el.startPanel.classList.add('hidden');
   el.stageControls.hidden = false;
-  el.btnFlip.disabled = state.mode !== 'camera';
+  el.btnFlip.hidden = state.mode !== 'camera';
   resetAnalysis();
   // Start painting immediately. The model takes seconds to download on a
   // phone the first time, and staring at a spinner when the camera is already
@@ -214,6 +248,26 @@ async function onSourceReady() {
   hideLoading();
   startLoop();
   await ensureEngine();
+}
+
+function teardownSource() {
+  state.detachEnded?.();
+  state.detachEnded = null;
+  stopStream(state.stream);
+  state.stream = null;
+}
+
+function showSourcePicker() {
+  if (state.recorder.active) { toast('錄影中無法更換來源。'); return; }
+  state.stopLoop?.();
+  state.stopLoop = null;
+  teardownSource();
+  el.source.srcObject = null;
+  el.source.removeAttribute('src');
+  state.mode = null;
+  el.stageControls.hidden = true;
+  el.startPanel.classList.remove('hidden');
+  state.renderer.clear(false);
 }
 
 function resetAnalysis() {
@@ -406,7 +460,7 @@ function startRecording() {
     state.recorder.start({
       cameraStream: state.stream,
       canvas: el.view,
-      raw: settings.recRaw && state.mode === 'camera',
+      raw: settings.recRaw && !!state.stream,   // any live stream, camera or screen
       overlay: settings.recOverlay,
       audio: settings.recAudio,
       bitrate: settings.bitrate,
@@ -420,6 +474,7 @@ function startRecording() {
   el.btnRecord.classList.add('on');
   el.recBadge.classList.remove('hidden');
   el.btnFlip.disabled = true;
+  el.btnSource.disabled = true;
   state.recTimer = setInterval(() => {
     el.recTime.textContent = formatDuration(state.recorder.elapsedMs);
   }, 250);
@@ -429,7 +484,8 @@ async function stopRecording() {
   clearInterval(state.recTimer);
   el.btnRecord.classList.remove('on');
   el.recBadge.classList.add('hidden');
-  el.btnFlip.disabled = state.mode !== 'camera';
+  el.btnFlip.hidden = state.mode !== 'camera';
+  el.btnSource.disabled = false;
   const results = await state.recorder.stop();
   const stamp = timestampName();
 
@@ -541,6 +597,8 @@ function boot() {
 
   el.btnStartCam.onclick = startCamera;
   el.btnPickFile.onclick = () => el.fileInput.click();
+  el.btnStartScreen.onclick = startScreen;
+  el.btnSource.onclick = showSourcePicker;
   el.fileInput.onchange = (e) => { const f = e.target.files?.[0]; if (f) startFile(f); };
   el.btnRecord.onclick = toggleRecord;
   el.btnSnap.onclick = snapshot;
@@ -560,6 +618,10 @@ function boot() {
   } else {
     const m = pickMime();
     el.codecNote.textContent = `錄影格式：${m || '瀏覽器預設'}（副檔名 .${extFor(m)}）。`;
+  }
+
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    el.btnStartScreen.hidden = true;
   }
 
   if (!window.isSecureContext) {

@@ -70,3 +70,34 @@ export function driveFrames(video, cb) {
   }
   return () => { stopped = true; };
 }
+
+/**
+ * Screen capture. This is how you test against footage you cannot download:
+ * play a match on YouTube (or any player) and point the app at that window.
+ * Nothing is fetched or stored — the browser hands over the frames the user
+ * explicitly picks, and analysis stays local as with any other source.
+ *
+ * `audio: true` lets Chrome offer "share tab audio"; Safari and Firefox
+ * ignore it rather than failing, so no fallback is needed.
+ */
+export async function openScreen({ fps = 30 } = {}) {
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    throw new Error('此瀏覽器不支援螢幕擷取（iOS Safari 目前沒有這個功能）。');
+  }
+  return navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: { ideal: fps } },
+    audio: true,
+  });
+}
+
+/**
+ * Fires when the user ends a capture from the browser's own "stop sharing"
+ * bar rather than from our UI. Without this the app keeps painting the last
+ * frame forever and looks frozen.
+ */
+export function onStreamEnded(stream, cb) {
+  const tracks = stream.getVideoTracks();
+  const handler = () => cb();
+  tracks.forEach((t) => t.addEventListener('ended', handler, { once: true }));
+  return () => tracks.forEach((t) => t.removeEventListener('ended', handler));
+}

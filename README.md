@@ -19,7 +19,7 @@ GitHub Pages site:
 | Path | What it is |
 | --- | --- |
 | `/` | **Geopolitical Risk Dashboard** — Svelte + Vite, fed by the daily Python ETL |
-| `/badminton/` | **羽球骨架追蹤** — browser-only real-time pose / racket / shuttlecock tracking with dual video recording. See [`static/badminton/README.md`](static/badminton/README.md) |
+| `/badminton/` | **羽球骨架追蹤** — browser-only real-time pose / racket / shuttlecock tracking from camera, screen capture or a video file, with dual video recording. See [`static/badminton/README.md`](static/badminton/README.md) |
 
 The badminton app is plain ES modules under `static/` (this project's
 `publicDir`), so Vite copies it to the build output verbatim — it shares the
