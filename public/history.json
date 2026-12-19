@@ -1,0 +1,72 @@
+[
+  {
+    "date": "2026-12-06",
+    "avgRisk": null,
+    "hours_covered": 0
+  },
+  {
+    "date": "2026-12-07",
+    "avgRisk": null,
+    "hours_covered": 0
+  },
+  {
+    "date": "2026-12-08",
+    "avgRisk": null,
+    "hours_covered": 0
+  },
+  {
+    "date": "2026-12-09",
+    "avgRisk": null,
+    "hours_covered": 0
+  },
+  {
+    "date": "2026-12-10",
+    "avgRisk": 39,
+    "hours_covered": 10
+  },
+  {
+    "date": "2026-12-11",
+    "avgRisk": 59,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-12",
+    "avgRisk": 46,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-13",
+    "avgRisk": 50,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-14",
+    "avgRisk": 53,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-15",
+    "avgRisk": 47,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-16",
+    "avgRisk": 51,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-17",
+    "avgRisk": 51,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-18",
+    "avgRisk": 48,
+    "hours_covered": 24
+  },
+  {
+    "date": "2026-12-19",
+    "avgRisk": 35,
+    "hours_covered": 15
+  }
+]
