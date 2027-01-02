@@ -1,0 +1,115 @@
+{
+  "updated": "2027-01-02T15:53:20Z",
+  "items": [
+    {
+      "name": "S&P 500",
+      "symbol": "^GSPC",
+      "price": 7265.61,
+      "currency": "USD",
+      "as_of": "2026-12-31",
+      "change_1d": -0.9,
+      "change_1w": -1.53,
+      "change_1m": -1.87
+    },
+    {
+      "name": "Dow Jones",
+      "symbol": "^DJI",
+      "price": 49520.78,
+      "currency": "USD",
+      "as_of": "2026-12-31",
+      "change_1d": -0.88,
+      "change_1w": -1.17,
+      "change_1m": -2.78
+    },
+    {
+      "name": "Nasdaq",
+      "symbol": "^IXIC",
+      "price": 24493.17,
+      "currency": "USD",
+      "as_of": "2026-12-31",
+      "change_1d": -0.96,
+      "change_1w": -2.14,
+      "change_1m": -1.24
+    },
+    {
+      "name": "FTSE 100",
+      "symbol": "^FTSE",
+      "price": 10960.3,
+      "currency": "GBP",
+      "as_of": "2026-12-31",
+      "change_1d": 0.11,
+      "change_1w": 1.46,
+      "change_1m": 2.48
+    },
+    {
+      "name": "DAX",
+      "symbol": "^GDAXI",
+      "price": 26585.06,
+      "currency": "EUR",
+      "as_of": "2026-12-30",
+      "change_1d": 0.35,
+      "change_1w": 3.09,
+      "change_1m": 4.77
+    },
+    {
+      "name": "CAC 40",
+      "symbol": "^FCHI",
+      "price": 8377.92,
+      "currency": "EUR",
+      "as_of": "2026-12-31",
+      "change_1d": -0.32,
+      "change_1w": 0.27,
+      "change_1m": 2.8
+    },
+    {
+      "name": "Nikkei 225",
+      "symbol": "^N225",
+      "price": 61060.46,
+      "currency": "JPY",
+      "as_of": "2026-12-30",
+      "change_1d": 0.5,
+      "change_1w": 1.44,
+      "change_1m": 1.65
+    },
+    {
+      "name": "Hang Seng",
+      "symbol": "^HSI",
+      "price": 22773.48,
+      "currency": "HKD",
+      "as_of": "2026-12-31",
+      "change_1d": 0.22,
+      "change_1w": 0.8,
+      "change_1m": -0.56
+    },
+    {
+      "name": "Shanghai Comp",
+      "symbol": "000001.SS",
+      "price": 3610.97,
+      "currency": "CNY",
+      "as_of": "2026-12-31",
+      "change_1d": 0.76,
+      "change_1w": 0.76,
+      "change_1m": -1.73
+    },
+    {
+      "name": "TAIEX",
+      "symbol": "^TWII",
+      "price": 38835.27,
+      "currency": "TWD",
+      "as_of": "2026-12-31",
+      "change_1d": -0.62,
+      "change_1w": 4.2,
+      "change_1m": -5.56
+    },
+    {
+      "name": "KOSPI",
+      "symbol": "^KS11",
+      "price": 5177.8,
+      "currency": "KRW",
+      "as_of": "2026-12-30",
+      "change_1d": -1.16,
+      "change_1w": 0.08,
+      "change_1m": -0.83
+    }
+  ]
+}
